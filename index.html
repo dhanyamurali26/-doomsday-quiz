@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOOMSDAY: Are You Ready? — Marvel Lore Quiz</title>
+
+  <!-- Dramatic serif (Cinzel), sci-fi HUD (Orbitron), and clean body (Inter) fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Animated multiverse collapse, floating green particles, and reality crack lines -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle cracked-metal Latverian texture & vignette overlays -->
+  <div class="cracked-metal-overlay" aria-hidden="true"></div>
+  <div class="vignette-overlay" aria-hidden="true"></div>
+
+  <!-- Full-screen green flash feedback for correct answers -->
+  <div id="correct-flash" class="correct-flash" aria-hidden="true"></div>
+
+  <!-- Celebratory green-energy & silver particle burst canvas on Result Screen -->
+  <canvas id="burst-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main application wrapper (also receives screen-shake class on wrong answers) -->
+  <div id="app-shell" class="app-shell">
+    <!-- Persistent Top Bar -->
+    <header class="top-bar">
+      <button id="brand-home-btn" class="brand-badge" type="button" title="Return to Start Screen">
+        <!-- Custom Doom Mask SVG Emblem -->
+        <svg class="doom-emblem" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path
+            d="M24 3L40 10V24C40 34.5 32.8 42.6 24 45C15.2 42.6 8 34.5 8 24V10L24 3Z"
+            fill="url(#silverGrad)"
+            stroke="#3cb371"
+            stroke-width="1.6"
+          />
+          <path d="M13 18L21 21L19 25L13 22V18Z" fill="#06120b" />
+          <path d="M35 18L27 21L29 25L35 22V18Z" fill="#06120b" />
+          <path d="M15 19.5L20 21.5L18.8 23.6L14.8 21.5Z" fill="#4ade80" />
+          <path d="M33 19.5L28 21.5L29.2 23.6L33.2 21.5Z" fill="#4ade80" />
+          <path d="M17 31H31M19 35H29M24 27V39" stroke="#18221e" stroke-width="1.8" stroke-linecap="round" />
+          <defs>
+            <linearGradient id="silverGrad" x1="8" y1="3" x2="40" y2="45" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#e2e8f0" />
+              <stop offset="50%" stop-color="#94a3a0" />
+              <stop offset="100%" stop-color="#475550" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <span class="brand-text">DOOMSDAY</span>
+      </button>
+
+      <div class="top-controls">
+        <button id="mute-btn" class="icon-pill-btn" type="button" aria-pressed="false" title="Toggle sound effects">
+          <span id="mute-icon" class="mute-icon" aria-hidden="true">🔊</span>
+          <span id="mute-label">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- SCREEN 1: START SCREEN                                              -->
+    <!-- =================================================================== -->
+    <main id="start-screen" class="screen active" aria-labelledby="main-title">
+      <section class="hero-panel glass-card">
+        <div class="eyebrow-tag">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          LATVERIAN INTELLIGENCE TRIAL // MULTIVERSE ARCHIVE
+        </div>
+
+        <h1 id="main-title" class="hero-title">
+          DOOMSDAY
+          <span class="hero-subtitle">Are You Ready?</span>
+        </h1>
+
+        <p class="hero-tagline">
+          Doom is coming. Do you know enough to survive?
+        </p>
+
+        <!-- 4 Core Category Buttons -->
+        <div class="category-grid" role="list">
+          <button class="category-card" data-category="avengers" type="button">
+            <div class="cat-header">
+              <span class="cat-icon" aria-hidden="true">💎</span>
+              <span class="cat-count">10 Qs</span>
+            </div>
+            <h2 class="cat-title">The Avengers &amp; Infinity Saga</h2>
+            <p class="cat-desc">Thanos, the Infinity Stones &amp; Endgame</p>
+            <div class="cat-footer">
+              <span class="high-score-label">Best: <strong data-highscore="avengers">0 pts</strong></span>
+              <span class="cat-cta">Enter Trial →</span>
+            </div>
+          </button>
+
+          <button class="category-card" data-category="multiverse" type="button">
+            <div class="cat-header">
+              <span class="cat-icon" aria-hidden="true">🌀</span>
+              <span class="cat-count">10 Qs</span>
+            </div>
+            <h2 class="cat-title">Multiverse &amp; Multiverse Saga</h2>
+            <p class="cat-desc">Loki, Kang, Doctor Strange &amp; What If...?</p>
+            <div class="cat-footer">
+              <span class="high-score-label">Best: <strong data-highscore="multiverse">0 pts</strong></span>
+              <span class="cat-cta">Enter Trial →</span>
+            </div>
+          </button>
+
+          <button class="category-card" data-category="f4xmen" type="button">
+            <div class="cat-header">
+              <span class="cat-icon" aria-hidden="true">⚡</span>
+              <span class="cat-count">10 Qs</span>
+            </div>
+            <h2 class="cat-title">Fantastic Four &amp; X-Men</h2>
+            <p class="cat-desc">Comic &amp; film origins across realities</p>
+            <div class="cat-footer">
+              <span class="high-score-label">Best: <strong data-highscore="f4xmen">0 pts</strong></span>
+              <span class="cat-cta">Enter Trial →</span>
+            </div>
+          </button>
+
+          <button class="category-card" data-category="doom" type="button">
+            <div class="cat-header">
+              <span class="cat-icon" aria-hidden="true">🛡️</span>
+              <span class="cat-count">10 Qs</span>
+            </div>
+            <h2 class="cat-title">Doctor Doom &amp; Latveria</h2>
+            <p class="cat-desc">Sorcery, science &amp; Victor von Doom's lore</p>
+            <div class="cat-footer">
+              <span class="high-score-label">Best: <strong data-highscore="doom">0 pts</strong></span>
+              <span class="cat-cta">Enter Trial →</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Mixed Final Exam Mode -->
+        <button class="final-exam-card" data-category="final_exam" type="button">
+          <div class="exam-left">
+            <div class="exam-badge">FINAL ASSESSMENT</div>
+            <h2 class="exam-title">Doomsday Final Exam</h2>
+            <p class="exam-desc">15 randomized questions drawn from every Marvel archive. Only true survivors reach Sorcerer Supreme.</p>
+          </div>
+          <div class="exam-right">
+            <span class="exam-best">Best: <strong data-highscore="final_exam">0 pts</strong></span>
+            <span class="btn-glow-label">Begin Final Exam →</span>
+          </div>
+        </button>
+      </section>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- SCREEN 2: QUESTION SCREEN                                           -->
+    <!-- =================================================================== -->
+    <section id="question-screen" class="screen" aria-live="polite">
+      <div class="quiz-container">
+        <!-- Live HUD: Category, Progress Count, Score, Streak, Timer -->
+        <div class="hud-bar glass-card">
+          <div class="hud-item">
+            <span class="hud-label">TRIAL</span>
+            <span id="hud-category" class="hud-value hud-cat">Infinity Saga</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">PROGRESS</span>
+            <span id="hud-progress" class="hud-value">1 / 10</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value hud-accent">0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">STREAK</span>
+            <span id="hud-streak" class="hud-value">🔥 0</span>
+          </div>
+          <div class="hud-item hud-timer-box">
+            <span class="hud-label">TIME</span>
+            <span id="hud-timer" class="hud-value timer-value">15s</span>
+          </div>
+        </div>
+
+        <!-- Main Glassmorphism Question Card -->
+        <article class="question-card glass-card">
+          <!-- Progress Bar & Draining Timer Line -->
+          <div class="bars-stack">
+            <div class="progress-track" aria-label="Quiz progress">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div class="timer-track" aria-label="Question timer">
+              <div id="timer-fill" class="timer-fill"></div>
+            </div>
+          </div>
+
+          <div class="question-meta">
+            <span id="question-source-badge" class="source-badge">Archive File</span>
+            <span class="key-hint">Keys 1–4 to answer</span>
+          </div>
+
+          <h2 id="question-text" class="question-text">Loading transmission...</h2>
+
+          <!-- 4 Answer Options -->
+          <div id="options-grid" class="options-grid" role="group" aria-label="Answer options">
+            <!-- Dynamically injected by script.js -->
+          </div>
+
+          <!-- Post-Answer Feedback + One-Line Fun Fact -->
+          <div id="fact-banner" class="fact-banner hidden" role="status">
+            <div class="fact-content">
+              <div id="answer-verdict" class="answer-verdict">VERIFIED</div>
+              <p id="fun-fact-text" class="fun-fact-text"></p>
+            </div>
+            <button id="next-btn" class="primary-btn" type="button">
+              Next Question →
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCREEN 3: RESULT SCREEN                                             -->
+    <!-- =================================================================== -->
+    <section id="result-screen" class="screen" aria-labelledby="rank-title">
+      <article class="result-card glass-card">
+        <div id="new-record-pill" class="new-record-pill hidden">
+          ★ NEW LATVERIAN RECORD ★
+        </div>
+
+        <div class="result-eyebrow">EVALUATION COMPLETE // <span id="result-category-name">Infinity Saga</span></div>
+
+        <div class="rank-emblem" id="rank-emblem" aria-hidden="true">🛡️</div>
+        <h2 id="rank-title" class="rank-title">Sorcerer Supreme</h2>
+        <p id="rank-flavor" class="rank-flavor">Victor von Doom himself acknowledges your mastery.</p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">FINAL SCORE</span>
+            <strong id="final-score" class="stat-number">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">ACCURACY</span>
+            <strong id="final-accuracy" class="stat-number">0 / 10</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">BEST STREAK</span>
+            <strong id="final-streak" class="stat-number">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">HIGH SCORE</span>
+            <strong id="final-highscore" class="stat-number">0</strong>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="play-again-btn" class="primary-btn" type="button">
+            Play Again
+          </button>
+          <button id="share-score-btn" class="secondary-btn" type="button">
+            Share Score
+          </button>
+          <button id="change-cat-btn" class="ghost-btn" type="button">
+            All Categories
+          </button>
+        </div>
+
+        <div id="share-toast" class="share-toast hidden" role="status">
+          Score report copied to clipboard!
+        </div>
+      </article>
+    </section>
+
+    <footer class="site-footer">
+      <p>Spoiler-free Marvel lore briefing • Existing films, series &amp; comics only</p>
+    </footer>
+  </div>
+
+  <!-- Load question bank first, then the quiz controller -->
+  <script src="questions.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
