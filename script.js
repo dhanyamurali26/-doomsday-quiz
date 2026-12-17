@@ -440,8 +440,14 @@
 
     visible.forEach((item, index) => {
       const position = index + 1;
+      const standingTitle = getLeaderboardStandingTitle(position, item);
+      const isSupreme = position === 1 && Number(item.score) > 0;
+
       const row = document.createElement("div");
-      row.className = "lb-row" + (item.id === highlightId ? " is-current" : "");
+      row.className =
+        "lb-row" +
+        (item.id === highlightId ? " is-current" : "") +
+        (isSupreme ? " is-supreme" : "");
 
       const posEl = document.createElement("span");
       posEl.className = "lb-pos" + (position <= 3 ? ` top-${position}` : "");
@@ -454,7 +460,7 @@
       nameEl.textContent = item.name;
       const rankEl = document.createElement("span");
       rankEl.className = "lb-player-rank";
-      rankEl.textContent = item.rankTitle;
+      rankEl.textContent = standingTitle;
       playerCol.append(nameEl, rankEl);
 
       const trialEl = document.createElement("span");
@@ -520,20 +526,30 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Maps percentage accuracy to one of the 5 Doom-themed ranks
-  function getRankForAccuracy(percent) {
-    if (percent >= 90) {
+  // Exclusive leaderboard title: only #1 holds "Sorcerer Supreme"; everyone below gets lower titles
+  function getLeaderboardStandingTitle(position, entry) {
+    if (Number(entry.score) <= 0) return "Variant Nobody Knows";
+    if (position === 1) return "Sorcerer Supreme";
+    if (position === 2) return "Multiverse Master";
+    if (position === 3) return "Avengers Initiative";
+    if (position <= 6) return "Fresh Recruit";
+    return "Variant Nobody Knows";
+  }
+
+  // Maps percentage accuracy to Doom-themed ranks; "Sorcerer Supreme" is reserved exclusively for #1 overall
+  function getRankForAccuracy(percent, isFirstOverall = false) {
+    if (isFirstOverall && percent > 0) {
       return {
         title: "Sorcerer Supreme",
         emblem: "👁️‍🗨️",
-        flavor: "Both Victor von Doom and the Vishanti bow to your multiversal mastery."
+        flavor: "You hold #1 on the global leaderboard! Both Victor von Doom and the Vishanti bow to you."
       };
     }
     if (percent >= 70) {
       return {
         title: "Multiverse Master",
         emblem: "🌀",
-        flavor: "Incursions hold no secrets from you. You are battle-ready for Doomsday."
+        flavor: "Incursions hold no secrets from you—only the #1 Sorcerer Supreme stands above you."
       };
     }
     if (percent >= 50) {
@@ -881,6 +897,16 @@
       bestStreak: quizState.bestStreak,
       timestamp: Date.now()
     });
+
+    // Promote to "Sorcerer Supreme" exclusively if this run took #1 overall with a positive score
+    const finalRank = getRankForAccuracy(
+      accuracyPct,
+      overallPos === 1 && quizState.score > 0
+    );
+    quizState.lastRankTitle = finalRank.title;
+    rankEmblem.textContent = finalRank.emblem;
+    rankTitleEl.textContent = finalRank.title;
+    rankFlavorEl.textContent = finalRank.flavor;
 
     resultLbPosition.textContent = overallPos ? `#${overallPos} Overall` : "Ranked";
     renderAllLeaderboards();

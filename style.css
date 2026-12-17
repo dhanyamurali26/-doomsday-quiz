@@ -1289,6 +1289,11 @@ body {
   color: var(--silver-mid);
 }
 
+.lb-row.is-supreme .lb-player-rank {
+  color: #fde047;
+  font-weight: 700;
+}
+
 .lb-trial {
   font-size: 0.78rem;
   color: var(--silver-mid);
