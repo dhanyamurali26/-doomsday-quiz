@@ -15,9 +15,14 @@
   const STORAGE_MUTE_KEY = "doomsday_quiz_muted_v1";
   const STORAGE_PLAYER_NAME_KEY = "doomsday_quiz_player_name_v1";
   const STORAGE_LEADERBOARD_KEY = "doomsday_quiz_leaderboard_v1";
-  const MAX_LEADERBOARD_ENTRIES = 30;
+  const MAX_LEADERBOARD_ENTRIES = 50;
   const LEADERBOARD_DISPLAY_LIMIT = 10;
   const OPTION_LETTERS = ["A", "B", "C", "D"];
+
+  // Supabase Public REST API Configuration (protected by Row-Level Security)
+  const SUPABASE_URL = "https://tauqgquwcnqkuwjwvfjf.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_twRJ2eDlAvHKwVl_pKEz6w_Wkp5ef-R";
+  const SUPABASE_LEADERBOARD_ENDPOINT = `${SUPABASE_URL}/rest/v1/leaderboard`;
 
   const LEADERBOARD_FILTERS = [
     { id: "all", label: "All Trials" },
@@ -50,7 +55,6 @@
   const nameError = document.getElementById("name-error");
   const startLbFilters = document.getElementById("start-lb-filters");
   const startLbList = document.getElementById("start-lb-list");
-  const clearLbBtn = document.getElementById("clear-lb-btn");
 
   // Question Screen HUD & Elements
   const hudPlayer = document.getElementById("hud-player");
@@ -94,6 +98,7 @@
   let startLeaderboardFilter = "all";
   let resultLeaderboardFilter = "all";
   let latestLeaderboardEntryId = null;
+  let leaderboardEntries = loadLocalLeaderboard();
 
   let quizState = {
     playerName: "",
@@ -273,13 +278,21 @@
     return trimmed;
   }
 
-  function loadLeaderboard() {
+  function loadLocalLeaderboard() {
     try {
       const raw = localStorage.getItem(STORAGE_LEADERBOARD_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? sortLeaderboardEntries(parsed) : [];
     } catch {
       return [];
+    }
+  }
+
+  function saveLocalLeaderboard(entries) {
+    try {
+      localStorage.setItem(STORAGE_LEADERBOARD_KEY, JSON.stringify(entries));
+    } catch {
+      // Ignore storage write failure
     }
   }
 
@@ -292,28 +305,105 @@
     });
   }
 
-  function addLeaderboardEntry(entry) {
-    const entries = loadLeaderboard();
-    entries.push(entry);
-    const sorted = sortLeaderboardEntries(entries).slice(0, MAX_LEADERBOARD_ENTRIES);
-    try {
-      localStorage.setItem(STORAGE_LEADERBOARD_KEY, JSON.stringify(sorted));
-    } catch {
-      // Ignore storage write failure
-    }
-
-    const overallIndex = sorted.findIndex((item) => item.id === entry.id);
-    return overallIndex >= 0 ? overallIndex + 1 : null;
+  function mapSupabaseRow(row) {
+    return {
+      id: row.id,
+      name: row.player_name,
+      categoryId: row.category_id,
+      categoryLabel: row.category_label,
+      shortCategory: row.short_category,
+      score: Number(row.score || 0),
+      correctCount: Number(row.correct_count || 0),
+      total: Number(row.total_questions || 10),
+      accuracyPct: Number(row.accuracy_pct || 0),
+      rankTitle: row.rank_title,
+      bestStreak: Number(row.best_streak || 0),
+      timestamp: row.created_at ? new Date(row.created_at).getTime() : Date.now()
+    };
   }
 
-  function clearLeaderboard() {
+  function getSupabaseHeaders(extra = {}) {
+    return {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      ...extra
+    };
+  }
+
+  async function syncLeaderboardFromServer() {
     try {
-      localStorage.removeItem(STORAGE_LEADERBOARD_KEY);
+      const query =
+        "select=id,player_name,category_id,category_label,short_category," +
+        "score,correct_count,total_questions,accuracy_pct,rank_title,best_streak,created_at" +
+        "&order=score.desc,accuracy_pct.desc,best_streak.desc,created_at.desc" +
+        `&limit=${MAX_LEADERBOARD_ENTRIES}`;
+
+      const response = await fetch(`${SUPABASE_LEADERBOARD_ENDPOINT}?${query}`, {
+        headers: getSupabaseHeaders(),
+        cache: "no-store"
+      });
+      if (!response.ok) return;
+      const rows = await response.json();
+      if (Array.isArray(rows)) {
+        leaderboardEntries = sortLeaderboardEntries(rows.map(mapSupabaseRow));
+        saveLocalLeaderboard(leaderboardEntries);
+        renderAllLeaderboards();
+      }
     } catch {
-      // Ignore storage errors
+      // Fall back gracefully to cached localStorage entries if offline
     }
-    latestLeaderboardEntryId = null;
-    renderAllLeaderboards();
+  }
+
+  async function addLeaderboardEntry(entry) {
+    // Save immediately to local cache so UI updates even if offline
+    leaderboardEntries = sortLeaderboardEntries([...leaderboardEntries, entry]).slice(
+      0,
+      MAX_LEADERBOARD_ENTRIES
+    );
+    saveLocalLeaderboard(leaderboardEntries);
+
+    let activeEntryId = entry.id;
+    let overallPos = leaderboardEntries.findIndex((item) => item.id === activeEntryId) + 1;
+
+    try {
+      const payload = {
+        player_name: entry.name,
+        category_id: entry.categoryId,
+        category_label: entry.categoryLabel,
+        short_category: entry.shortCategory,
+        score: entry.score,
+        correct_count: entry.correctCount,
+        total_questions: entry.total,
+        accuracy_pct: entry.accuracyPct,
+        rank_title: entry.rankTitle,
+        best_streak: entry.bestStreak
+      };
+
+      const response = await fetch(SUPABASE_LEADERBOARD_ENDPOINT, {
+        method: "POST",
+        headers: getSupabaseHeaders({
+          "Content-Type": "application/json",
+          Prefer: "return=representation"
+        }),
+        body: JSON.stringify(payload)
+      });
+
+      if (response.ok) {
+        const insertedRows = await response.json();
+        if (Array.isArray(insertedRows) && insertedRows[0] && insertedRows[0].id) {
+          activeEntryId = insertedRows[0].id;
+          latestLeaderboardEntryId = activeEntryId;
+        }
+        await syncLeaderboardFromServer();
+        const serverIndex = leaderboardEntries.findIndex((item) => item.id === activeEntryId);
+        if (serverIndex >= 0) {
+          overallPos = serverIndex + 1;
+        }
+      }
+    } catch {
+      // Offline fallback already persisted in localStorage
+    }
+
+    return overallPos > 0 ? overallPos : null;
   }
 
   function renderLeaderboardSection(listEl, filtersEl, activeFilter, onSelectFilter, highlightId) {
@@ -332,7 +422,7 @@
     });
 
     // Filter and sort leaderboard entries
-    const allEntries = sortLeaderboardEntries(loadLeaderboard());
+    const allEntries = sortLeaderboardEntries(leaderboardEntries);
     const filtered =
       activeFilter === "all"
         ? allEntries
@@ -734,7 +824,7 @@
   // --------------------------------------------------------------------------
   // 10. Result Screen, Rank Calculation & Share Score
   // --------------------------------------------------------------------------
-  function finishQuiz() {
+  async function finishQuiz() {
     stopTimer();
     progressFill.style.width = "100%";
 
@@ -754,24 +844,8 @@
         ? "Final Exam"
         : QUIZ_CATEGORIES[quizState.categoryId].shortTitle;
 
-    const overallPos = addLeaderboardEntry({
-      id: entryId,
-      name: quizState.playerName,
-      categoryId: quizState.categoryId,
-      categoryLabel: quizState.categoryLabel,
-      shortCategory,
-      score: quizState.score,
-      correctCount: quizState.correctCount,
-      total,
-      accuracyPct,
-      rankTitle: rank.title,
-      bestStreak: quizState.bestStreak,
-      timestamp: Date.now()
-    });
-
     latestLeaderboardEntryId = entryId;
     resultLeaderboardFilter = "all";
-    resultLbPosition.textContent = overallPos ? `#${overallPos} Overall` : "Ranked";
 
     resultPlayerName.textContent = quizState.playerName.toUpperCase();
     resultCategoryName.textContent = quizState.categoryLabel;
@@ -788,11 +862,28 @@
     shareToast.classList.add("hidden");
 
     renderStartHighScores();
-    renderAllLeaderboards();
     showScreen(resultScreen);
 
     sfx.victory();
     launchEnergyBurst(accuracyPct >= 50 ? 110 : 55);
+
+    const overallPos = await addLeaderboardEntry({
+      id: entryId,
+      name: quizState.playerName,
+      categoryId: quizState.categoryId,
+      categoryLabel: quizState.categoryLabel,
+      shortCategory,
+      score: quizState.score,
+      correctCount: quizState.correctCount,
+      total,
+      accuracyPct,
+      rankTitle: rank.title,
+      bestStreak: quizState.bestStreak,
+      timestamp: Date.now()
+    });
+
+    resultLbPosition.textContent = overallPos ? `#${overallPos} Overall` : "Ranked";
+    renderAllLeaderboards();
   }
 
   function shareScore() {
@@ -859,11 +950,6 @@
     }
   });
 
-  clearLbBtn.addEventListener("click", () => {
-    sfx.click();
-    clearLeaderboard();
-  });
-
   playAgainBtn.addEventListener("click", () => {
     if (quizState.categoryId) {
       startQuiz(quizState.categoryId, quizState.playerName);
@@ -876,6 +962,7 @@
     sfx.click();
     stopTimer();
     renderStartHighScores();
+    syncLeaderboardFromServer();
     showScreen(startScreen);
   });
 
@@ -883,6 +970,7 @@
     sfx.click();
     stopTimer();
     renderStartHighScores();
+    syncLeaderboardFromServer();
     showScreen(startScreen);
   });
 
@@ -1105,5 +1193,6 @@
   updateMuteUI();
   renderStartHighScores();
   renderAllLeaderboards();
+  syncLeaderboardFromServer();
   initAnimatedBackground();
 })();
