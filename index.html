@@ -85,6 +85,26 @@
           Doom is coming. Do you know enough to survive?
         </p>
 
+        <!-- Player Name Entry Before Starting Any Quiz -->
+        <div class="challenger-box">
+          <label for="player-name-input" class="challenger-label">
+            ENTER YOUR NAME TO RECORD YOUR SCORE ON THE LEADERBOARD
+          </label>
+          <div class="challenger-input-row">
+            <input
+              id="player-name-input"
+              class="challenger-input"
+              type="text"
+              maxlength="24"
+              placeholder="Enter your name or variant alias..."
+              autocomplete="nickname"
+            />
+          </div>
+          <p id="name-error" class="name-error hidden" role="alert">
+            Please enter your name before entering a trial.
+          </p>
+        </div>
+
         <!-- 4 Core Category Buttons -->
         <div class="category-grid" role="list">
           <button class="category-card" data-category="avengers" type="button">
@@ -152,6 +172,21 @@
             <span class="btn-glow-label">Begin Final Exam →</span>
           </div>
         </button>
+
+        <!-- Start Screen Leaderboard Preview -->
+        <section class="leaderboard-panel" aria-labelledby="start-lb-title">
+          <div class="lb-header">
+            <div>
+              <span class="lb-eyebrow">HALL OF SURVIVORS</span>
+              <h2 id="start-lb-title" class="lb-title">Latverian Leaderboard</h2>
+            </div>
+            <button id="clear-lb-btn" class="lb-clear-btn" type="button" title="Clear saved leaderboard scores">
+              Reset Board
+            </button>
+          </div>
+          <div id="start-lb-filters" class="lb-filters" role="tablist" aria-label="Filter leaderboard by category"></div>
+          <div id="start-lb-list" class="lb-list"></div>
+        </section>
       </section>
     </main>
 
@@ -160,8 +195,12 @@
     <!-- =================================================================== -->
     <section id="question-screen" class="screen" aria-live="polite">
       <div class="quiz-container">
-        <!-- Live HUD: Category, Progress Count, Score, Streak, Timer -->
+        <!-- Live HUD: Challenger, Category, Progress Count, Score, Streak, Timer -->
         <div class="hud-bar glass-card">
+          <div class="hud-item">
+            <span class="hud-label">CHALLENGER</span>
+            <span id="hud-player" class="hud-value hud-player">Variant</span>
+          </div>
           <div class="hud-item">
             <span class="hud-label">TRIAL</span>
             <span id="hud-category" class="hud-value hud-cat">Infinity Saga</span>
@@ -231,7 +270,9 @@
           ★ NEW LATVERIAN RECORD ★
         </div>
 
-        <div class="result-eyebrow">EVALUATION COMPLETE // <span id="result-category-name">Infinity Saga</span></div>
+        <div class="result-eyebrow">
+          <span id="result-player-name">CHALLENGER</span> // EVALUATION COMPLETE // <span id="result-category-name">Infinity Saga</span>
+        </div>
 
         <div class="rank-emblem" id="rank-emblem" aria-hidden="true">🛡️</div>
         <h2 id="rank-title" class="rank-title">Sorcerer Supreme</h2>
@@ -271,6 +312,19 @@
         <div id="share-toast" class="share-toast hidden" role="status">
           Score report copied to clipboard!
         </div>
+
+        <!-- Result Screen Leaderboard (highlights the player's latest run) -->
+        <section class="leaderboard-panel result-leaderboard" aria-labelledby="result-lb-title">
+          <div class="lb-header">
+            <div>
+              <span class="lb-eyebrow">RANKINGS BY SCORE</span>
+              <h3 id="result-lb-title" class="lb-title">Latverian Leaderboard</h3>
+            </div>
+            <span id="result-lb-position" class="lb-rank-pill">#1 Overall</span>
+          </div>
+          <div id="result-lb-filters" class="lb-filters" role="tablist" aria-label="Filter result leaderboard"></div>
+          <div id="result-lb-list" class="lb-list"></div>
+        </section>
       </article>
     </section>
 

@@ -13,7 +13,20 @@
   const FINAL_EXAM_COUNT = 15; // number of random questions in Final Exam mode
   const STORAGE_HIGHSCORES_KEY = "doomsday_quiz_highscores_v1";
   const STORAGE_MUTE_KEY = "doomsday_quiz_muted_v1";
+  const STORAGE_PLAYER_NAME_KEY = "doomsday_quiz_player_name_v1";
+  const STORAGE_LEADERBOARD_KEY = "doomsday_quiz_leaderboard_v1";
+  const MAX_LEADERBOARD_ENTRIES = 30;
+  const LEADERBOARD_DISPLAY_LIMIT = 10;
   const OPTION_LETTERS = ["A", "B", "C", "D"];
+
+  const LEADERBOARD_FILTERS = [
+    { id: "all", label: "All Trials" },
+    { id: "avengers", label: "Infinity Saga" },
+    { id: "multiverse", label: "Multiverse" },
+    { id: "f4xmen", label: "F4 & X-Men" },
+    { id: "doom", label: "Doctor Doom" },
+    { id: "final_exam", label: "Final Exam" }
+  ];
 
   // --------------------------------------------------------------------------
   // 2. DOM Element References
@@ -32,7 +45,15 @@
   const muteIcon = document.getElementById("mute-icon");
   const muteLabel = document.getElementById("mute-label");
 
+  // Start Screen Player Name & Leaderboard Elements
+  const playerNameInput = document.getElementById("player-name-input");
+  const nameError = document.getElementById("name-error");
+  const startLbFilters = document.getElementById("start-lb-filters");
+  const startLbList = document.getElementById("start-lb-list");
+  const clearLbBtn = document.getElementById("clear-lb-btn");
+
   // Question Screen HUD & Elements
+  const hudPlayer = document.getElementById("hud-player");
   const hudCategory = document.getElementById("hud-category");
   const hudProgress = document.getElementById("hud-progress");
   const hudScore = document.getElementById("hud-score");
@@ -50,6 +71,7 @@
 
   // Result Screen Elements
   const newRecordPill = document.getElementById("new-record-pill");
+  const resultPlayerName = document.getElementById("result-player-name");
   const resultCategoryName = document.getElementById("result-category-name");
   const rankEmblem = document.getElementById("rank-emblem");
   const rankTitleEl = document.getElementById("rank-title");
@@ -62,11 +84,19 @@
   const shareScoreBtn = document.getElementById("share-score-btn");
   const changeCatBtn = document.getElementById("change-cat-btn");
   const shareToast = document.getElementById("share-toast");
+  const resultLbFilters = document.getElementById("result-lb-filters");
+  const resultLbList = document.getElementById("result-lb-list");
+  const resultLbPosition = document.getElementById("result-lb-position");
 
   // --------------------------------------------------------------------------
   // 3. Quiz State
   // --------------------------------------------------------------------------
+  let startLeaderboardFilter = "all";
+  let resultLeaderboardFilter = "all";
+  let latestLeaderboardEntryId = null;
+
   let quizState = {
+    playerName: "",
     categoryId: null,
     categoryLabel: "",
     questions: [],
@@ -207,6 +237,180 @@
   }
 
   // --------------------------------------------------------------------------
+  // 5B. Player Name & Leaderboard Storage Helpers (localStorage)
+  // --------------------------------------------------------------------------
+  function loadSavedPlayerName() {
+    try {
+      return localStorage.getItem(STORAGE_PLAYER_NAME_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function savePlayerName(name) {
+    try {
+      localStorage.setItem(STORAGE_PLAYER_NAME_KEY, name);
+    } catch {
+      // Ignore storage write failure
+    }
+  }
+
+  function getValidatedPlayerName() {
+    const trimmed = playerNameInput.value.trim();
+    if (!trimmed) {
+      nameError.classList.remove("hidden");
+      playerNameInput.classList.remove("invalid");
+      void playerNameInput.offsetWidth;
+      playerNameInput.classList.add("invalid");
+      playerNameInput.focus();
+      sfx.wrong();
+      return null;
+    }
+
+    nameError.classList.add("hidden");
+    playerNameInput.classList.remove("invalid");
+    savePlayerName(trimmed);
+    return trimmed;
+  }
+
+  function loadLeaderboard() {
+    try {
+      const raw = localStorage.getItem(STORAGE_LEADERBOARD_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function sortLeaderboardEntries(entries) {
+    return [...entries].sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.accuracyPct !== a.accuracyPct) return b.accuracyPct - a.accuracyPct;
+      if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
+      return b.timestamp - a.timestamp;
+    });
+  }
+
+  function addLeaderboardEntry(entry) {
+    const entries = loadLeaderboard();
+    entries.push(entry);
+    const sorted = sortLeaderboardEntries(entries).slice(0, MAX_LEADERBOARD_ENTRIES);
+    try {
+      localStorage.setItem(STORAGE_LEADERBOARD_KEY, JSON.stringify(sorted));
+    } catch {
+      // Ignore storage write failure
+    }
+
+    const overallIndex = sorted.findIndex((item) => item.id === entry.id);
+    return overallIndex >= 0 ? overallIndex + 1 : null;
+  }
+
+  function clearLeaderboard() {
+    try {
+      localStorage.removeItem(STORAGE_LEADERBOARD_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    latestLeaderboardEntryId = null;
+    renderAllLeaderboards();
+  }
+
+  function renderLeaderboardSection(listEl, filtersEl, activeFilter, onSelectFilter, highlightId) {
+    // Render category filter pills
+    filtersEl.innerHTML = "";
+    LEADERBOARD_FILTERS.forEach((filter) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lb-filter-btn" + (filter.id === activeFilter ? " active" : "");
+      btn.textContent = filter.label;
+      btn.addEventListener("click", () => {
+        sfx.click();
+        onSelectFilter(filter.id);
+      });
+      filtersEl.appendChild(btn);
+    });
+
+    // Filter and sort leaderboard entries
+    const allEntries = sortLeaderboardEntries(loadLeaderboard());
+    const filtered =
+      activeFilter === "all"
+        ? allEntries
+        : allEntries.filter((item) => item.categoryId === activeFilter);
+    const visible = filtered.slice(0, LEADERBOARD_DISPLAY_LIMIT);
+
+    listEl.innerHTML = "";
+    if (visible.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "lb-empty";
+      empty.textContent = "No challengers recorded yet. Complete a trial to claim #1!";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    visible.forEach((item, index) => {
+      const position = index + 1;
+      const row = document.createElement("div");
+      row.className = "lb-row" + (item.id === highlightId ? " is-current" : "");
+
+      const posEl = document.createElement("span");
+      posEl.className = "lb-pos" + (position <= 3 ? ` top-${position}` : "");
+      posEl.textContent = position === 1 ? "👑 #1" : `#${position}`;
+
+      const playerCol = document.createElement("div");
+      playerCol.className = "lb-player";
+      const nameEl = document.createElement("span");
+      nameEl.className = "lb-player-name";
+      nameEl.textContent = item.name;
+      const rankEl = document.createElement("span");
+      rankEl.className = "lb-player-rank";
+      rankEl.textContent = item.rankTitle;
+      playerCol.append(nameEl, rankEl);
+
+      const trialEl = document.createElement("span");
+      trialEl.className = "lb-trial";
+      trialEl.textContent = item.shortCategory || item.categoryLabel;
+
+      const scoreCol = document.createElement("div");
+      scoreCol.className = "lb-score-col";
+      const scoreEl = document.createElement("span");
+      scoreEl.className = "lb-score";
+      scoreEl.textContent = `${Number(item.score).toLocaleString()} pts`;
+      const accEl = document.createElement("span");
+      accEl.className = "lb-acc";
+      accEl.textContent = `${item.correctCount}/${item.total} (${item.accuracyPct}%)`;
+      scoreCol.append(scoreEl, accEl);
+
+      row.append(posEl, playerCol, trialEl, scoreCol);
+      listEl.appendChild(row);
+    });
+  }
+
+  function renderAllLeaderboards() {
+    renderLeaderboardSection(
+      startLbList,
+      startLbFilters,
+      startLeaderboardFilter,
+      (newFilter) => {
+        startLeaderboardFilter = newFilter;
+        renderAllLeaderboards();
+      },
+      latestLeaderboardEntryId
+    );
+
+    renderLeaderboardSection(
+      resultLbList,
+      resultLbFilters,
+      resultLeaderboardFilter,
+      (newFilter) => {
+        resultLeaderboardFilter = newFilter;
+        renderAllLeaderboards();
+      },
+      latestLeaderboardEntryId
+    );
+  }
+
+  // --------------------------------------------------------------------------
   // 6. Utility Functions (Fisher-Yates Shuffle, Screen Switcher, Ranks)
   // --------------------------------------------------------------------------
   function shuffleArray(items) {
@@ -288,7 +492,10 @@
     }));
   }
 
-  function startQuiz(categoryId) {
+  function startQuiz(categoryId, overrideName) {
+    const playerName = overrideName || getValidatedPlayerName();
+    if (!playerName) return;
+
     sfx.click();
     stopTimer();
 
@@ -298,6 +505,7 @@
       : QUIZ_CATEGORIES[categoryId].title;
 
     quizState = {
+      playerName,
       categoryId,
       categoryLabel,
       questions: buildQuestionSet(categoryId),
@@ -312,6 +520,7 @@
       lastRankTitle: ""
     };
 
+    hudPlayer.textContent = playerName;
     hudCategory.textContent = isExam
       ? "Final Exam"
       : QUIZ_CATEGORIES[categoryId].shortTitle;
@@ -539,6 +748,32 @@
       quizState.score
     );
 
+    const entryId = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const shortCategory =
+      quizState.categoryId === "final_exam"
+        ? "Final Exam"
+        : QUIZ_CATEGORIES[quizState.categoryId].shortTitle;
+
+    const overallPos = addLeaderboardEntry({
+      id: entryId,
+      name: quizState.playerName,
+      categoryId: quizState.categoryId,
+      categoryLabel: quizState.categoryLabel,
+      shortCategory,
+      score: quizState.score,
+      correctCount: quizState.correctCount,
+      total,
+      accuracyPct,
+      rankTitle: rank.title,
+      bestStreak: quizState.bestStreak,
+      timestamp: Date.now()
+    });
+
+    latestLeaderboardEntryId = entryId;
+    resultLeaderboardFilter = "all";
+    resultLbPosition.textContent = overallPos ? `#${overallPos} Overall` : "Ranked";
+
+    resultPlayerName.textContent = quizState.playerName.toUpperCase();
     resultCategoryName.textContent = quizState.categoryLabel;
     rankEmblem.textContent = rank.emblem;
     rankTitleEl.textContent = rank.title;
@@ -553,6 +788,7 @@
     shareToast.classList.add("hidden");
 
     renderStartHighScores();
+    renderAllLeaderboards();
     showScreen(resultScreen);
 
     sfx.victory();
@@ -564,6 +800,7 @@
     const total = quizState.questions.length;
     const shareText =
       `DOOMSDAY: Are You Ready? 🛡️\n` +
+      `Challenger: ${quizState.playerName}\n` +
       `Category: ${quizState.categoryLabel}\n` +
       `Rank: ${quizState.lastRankTitle}\n` +
       `Score: ${quizState.score.toLocaleString()} pts (${quizState.correctCount}/${total} correct, Best Streak: ${quizState.bestStreak})\n` +
@@ -615,9 +852,21 @@
 
   nextBtn.addEventListener("click", advanceQuestion);
 
+  playerNameInput.addEventListener("input", () => {
+    if (playerNameInput.value.trim()) {
+      nameError.classList.add("hidden");
+      playerNameInput.classList.remove("invalid");
+    }
+  });
+
+  clearLbBtn.addEventListener("click", () => {
+    sfx.click();
+    clearLeaderboard();
+  });
+
   playAgainBtn.addEventListener("click", () => {
     if (quizState.categoryId) {
-      startQuiz(quizState.categoryId);
+      startQuiz(quizState.categoryId, quizState.playerName);
     }
   });
 
@@ -852,7 +1101,9 @@
   // --------------------------------------------------------------------------
   // 14. Boot Application
   // --------------------------------------------------------------------------
+  playerNameInput.value = loadSavedPlayerName();
   updateMuteUI();
   renderStartHighScores();
+  renderAllLeaderboards();
   initAnimatedBackground();
 })();
